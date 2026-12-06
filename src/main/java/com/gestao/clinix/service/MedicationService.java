@@ -8,6 +8,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.*;
 
+import com.gestao.clinix.dto.MedicationOvertimeResponse;
 import com.gestao.clinix.dto.MedicationRequest;
 import com.gestao.clinix.dto.MedicationResponse;
 import com.gestao.clinix.entity.*;
@@ -25,16 +26,19 @@ import org.springframework.transaction.annotation.Transactional;
 public class MedicationService {
     public static final String DUPLICATE_MESSAGE = "Medicamento já cadastrado.";
     private final MedicationRepository repository;
+    private final MedicationOvertimeService medicationOvertimeService;
     private final MedicationOptions options;
     private final AuthenticatedUserProvider authenticatedUser;
     private final SystemLogService logs;
 
     public MedicationService(MedicationRepository repository, MedicationOptions options,
-            AuthenticatedUserProvider authenticatedUser, SystemLogService logs) {
+            AuthenticatedUserProvider authenticatedUser, SystemLogService logs,
+                             MedicationOvertimeService medicationOvertimeService) {
         this.repository = repository;
         this.options = options;
         this.authenticatedUser = authenticatedUser;
         this.logs = logs;
+        this.medicationOvertimeService = medicationOvertimeService;
     }
 
     @Transactional
@@ -51,12 +55,14 @@ public class MedicationService {
     }
 
     @Transactional
-    public MedicationResponse update(Long id, MedicationRequest request) {
+    public MedicationOvertimeResponse update(Long id, MedicationRequest request) {
         Medication medication = find(id);
         apply(request, medication);
         persist(medication);
+        MedicationOvertimeResponse savedMedication = medicationOvertimeService.saveSnapshot(
+                medication, authenticatedUser.getAuthenticatedUsername());
         audit(SystemLogAction.UPDATE, medication);
-        return toResponse(medication);
+        return savedMedication;
     }
 
     @Transactional

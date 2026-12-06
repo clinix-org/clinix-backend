@@ -1,6 +1,8 @@
 package com.gestao.clinix.controller;
 
 import java.net.URI;
+
+import com.gestao.clinix.dto.MedicationOvertimeResponse;
 import com.gestao.clinix.dto.MedicationRequest;
 import com.gestao.clinix.dto.MedicationResponse;
 import com.gestao.clinix.service.MedicationOptions;
@@ -46,7 +48,7 @@ public class MedicationController {
 
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
-    public MedicationResponse update(@PathVariable Long id, @Valid @RequestBody MedicationRequest request) {
+    public MedicationOvertimeResponse update(@PathVariable Long id, @Valid @RequestBody MedicationRequest request) {
         return service.update(id, request);
     }
 
