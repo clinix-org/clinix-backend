@@ -26,22 +26,24 @@ public class MedicationOvertime {
     private int quantity;
     @Column(nullable = false, length = 30)
     private String status;
-    @Column(name = "duplicate_key", nullable = false, length = 64)
+    @Column(name = "updated_at", nullable = false, updatable = false)
     private Instant updatedAt;
-    @Column(name = "edited_by", nullable = false, updatable = false)
+    @Column(name = "updated_by", nullable = false, updatable = false)
     private String updatedBy;
 
     @ElementCollection
     @org.hibernate.annotations.BatchSize(size = 100)
-    @CollectionTable(name = "medication_active_ingredients",
-            joinColumns = @JoinColumn(name = "medication_id"))
+    @CollectionTable(name = "medication_overtime_active_ingredients",
+            joinColumns = @JoinColumn(name = "medication_overtime_id"))
     @OrderColumn(name = "ingredient_order")
-    private static List<MedicationIngredient> activeIngredient = new ArrayList<>();
+    private List<MedicationIngredient> activeIngredient = new ArrayList<>();
 
     public List<MedicationIngredient> getActiveIngredient() { return activeIngredient; }
-    public void setActiveIngredient(List<MedicationIngredient> activeIngredient) {
+    public void setActiveIngredient(List<MedicationIngredient> ingredients) {
         this.activeIngredient.clear();
-        this.activeIngredient.addAll(activeIngredient);
+        if (ingredients != null) {
+            this.activeIngredient.addAll(ingredients);
+        }
     }
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }

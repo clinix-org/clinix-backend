@@ -7,10 +7,12 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.*;
+import java.util.stream.IntStream;
 
 import com.gestao.clinix.dto.MedicationOvertimeResponse;
 import com.gestao.clinix.dto.MedicationRequest;
 import com.gestao.clinix.dto.MedicationResponse;
+import com.gestao.clinix.dto.MedicationSnapshot;
 import com.gestao.clinix.entity.*;
 import com.gestao.clinix.exception.DuplicateResourceException;
 import com.gestao.clinix.exception.ResourceNotFoundException;
@@ -57,10 +59,13 @@ public class MedicationService {
     @Transactional
     public MedicationOvertimeResponse update(Long id, MedicationRequest request) {
         Medication medication = find(id);
+        if(noChanges(request, medication))
+            return null;
+        MedicationSnapshot snapshot = MedicationSnapshot.from(medication);
         apply(request, medication);
-        persist(medication);
         MedicationOvertimeResponse savedMedication = medicationOvertimeService.saveSnapshot(
-                medication, authenticatedUser.getAuthenticatedUsername());
+                snapshot, authenticatedUser.getAuthenticatedUsername());
+        persist(medication);
         audit(SystemLogAction.UPDATE, medication);
         return savedMedication;
     }
@@ -156,6 +161,14 @@ public class MedicationService {
         }
     }
 
+    private boolean noChanges(MedicationRequest request, Medication medication) {
+        return  Objects.equals(medication.getMedicationName(), request.medicationName()) &&
+                Objects.equals(medication.getCategory(), request.category()) &&
+                Objects.equals(medication.getManufacturer(), request.manufacturer()) &&
+                Objects.equals(medication.getPresentationFormat(), request.presentationFormat()) &&
+                compareIngredientsContent(request, medication);
+    }
+
     private void audit(SystemLogAction action, Medication medication) {
         logs.register(action, "Medication", medication.getId(),
                 authenticatedUser.getAuthenticatedUsername(),
@@ -181,5 +194,17 @@ public class MedicationService {
         } catch (NoSuchAlgorithmException exception) {
             throw new IllegalStateException("SHA-256 indisponível", exception);
         }
+    }
+
+    private boolean compareIngredientsContent(MedicationRequest request, Medication lastMedication) {
+        return request.activeIngredient().size() == lastMedication.getActiveIngredient().size()
+                && IntStream.range(0, request.activeIngredient().size())
+                .allMatch(i -> {
+                    var a = request.activeIngredient().get(i);
+                    var b = lastMedication.getActiveIngredient().get(i);
+                    return Objects.equals(a.name(), b.getName())
+                            && Objects.equals(a.dosage(), b.getDosage())
+                            && Objects.equals(a.unitMeasurement(), b.getUnitMeasurement());
+                });
     }
 }

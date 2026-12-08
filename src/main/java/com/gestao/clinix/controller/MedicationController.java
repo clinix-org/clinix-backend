@@ -48,8 +48,11 @@ public class MedicationController {
 
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
-    public MedicationOvertimeResponse update(@PathVariable Long id, @Valid @RequestBody MedicationRequest request) {
-        return service.update(id, request);
+    public ResponseEntity<?> update(@PathVariable Long id, @Valid @RequestBody MedicationRequest request) {
+        var response = service.update(id, request);
+        if(response == null)
+            return ResponseEntity.noContent().build();
+        return ResponseEntity.ok(response);
     }
 
     @DeleteMapping("/{id}")
