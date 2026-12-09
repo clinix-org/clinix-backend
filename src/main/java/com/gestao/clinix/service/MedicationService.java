@@ -57,14 +57,14 @@ public class MedicationService {
     }
 
     @Transactional
-    public MedicationOvertimeResponse update(Long id, MedicationRequest request) {
+    public MedicationResponse update(Long id, MedicationRequest request) {
         Medication medication = find(id);
         if(noChanges(request, medication))
             return null;
         MedicationSnapshot snapshot = MedicationSnapshot.from(medication);
         apply(request, medication);
-        MedicationOvertimeResponse savedMedication = medicationOvertimeService.saveSnapshot(
-                snapshot, authenticatedUser.getAuthenticatedUsername());
+        MedicationResponse savedMedication = medicationOvertimeService.saveSnapshot(
+                snapshot, authenticatedUser.getAuthenticatedUsername(), request);
         persist(medication);
         audit(SystemLogAction.UPDATE, medication);
         return savedMedication;
@@ -203,7 +203,7 @@ public class MedicationService {
                     var a = request.activeIngredient().get(i);
                     var b = lastMedication.getActiveIngredient().get(i);
                     return Objects.equals(a.name(), b.getName())
-                            && Objects.equals(a.dosage(), b.getDosage())
+                            && a.dosage().compareTo(b.getDosage()) == 0
                             && Objects.equals(a.unitMeasurement(), b.getUnitMeasurement());
                 });
     }

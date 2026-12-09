@@ -55,6 +55,11 @@ public class GlobalExceptionHandler {
 		return build(HttpStatus.CONFLICT, "RESOURCE_CONFLICT", ex.getMessage(), request);
 	}
 
+    @ExceptionHandler(DataIntegrityException.class)
+    public ResponseEntity<ApiErrorResponse> handleDataIntegrityViolation(DataIntegrityViolationException ex, HttpServletRequest request) {
+        return build(HttpStatus.CONFLICT, "DATA_INTEGRITY_VIOLATION", ex.getMessage(), request);
+    }
+
 	@ExceptionHandler(ResourceNotFoundException.class)
 	public ResponseEntity<ApiErrorResponse> handleNotFound(ResourceNotFoundException ex,
 			HttpServletRequest request) {

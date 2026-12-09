@@ -75,7 +75,7 @@ class MedicationControllerTest {
     @Test
     void writesUseCurrentRoutesAndResponseContract() throws Exception {
         when(service.create(any())).thenReturn(medication());
-        when(service.update(eq(1L), any())).thenReturn(medicationOvertime());
+        when(service.update(eq(1L), any())).thenReturn(medication());
         mvc.perform(post("/medications").contentType(MediaType.APPLICATION_JSON).content(PAYLOAD))
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", "/medications/1"))
