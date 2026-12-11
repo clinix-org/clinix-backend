@@ -1,6 +1,7 @@
 package com.gestao.clinix.controller;
 
 import java.net.URI;
+
 import com.gestao.clinix.dto.MedicationRequest;
 import com.gestao.clinix.dto.MedicationResponse;
 import com.gestao.clinix.service.MedicationOptions;
@@ -46,8 +47,12 @@ public class MedicationController {
 
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
-    public MedicationResponse update(@PathVariable Long id, @Valid @RequestBody MedicationRequest request) {
-        return service.update(id, request);
+    public ResponseEntity<?> update(@PathVariable Long id, @Valid @RequestBody MedicationRequest request,
+                                    @RequestParam String updatedAt) {
+        var response = service.update(id, request, updatedAt);
+        if(response == null)
+            return ResponseEntity.ok().body("Nenhum dado foi alterado.");
+        return ResponseEntity.ok(response);
     }
 
     @DeleteMapping("/{id}")

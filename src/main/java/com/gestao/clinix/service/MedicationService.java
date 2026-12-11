@@ -6,10 +6,13 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.time.format.DateTimeParseException;
 import java.util.*;
+import java.util.stream.IntStream;
 
 import com.gestao.clinix.dto.MedicationRequest;
 import com.gestao.clinix.dto.MedicationResponse;
+import com.gestao.clinix.dto.MedicationSnapshot;
 import com.gestao.clinix.entity.*;
 import com.gestao.clinix.exception.DuplicateResourceException;
 import com.gestao.clinix.exception.ResourceNotFoundException;
@@ -24,17 +27,22 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class MedicationService {
     public static final String DUPLICATE_MESSAGE = "Medicamento já cadastrado.";
+    public static final String DATE_FORMAT_MESSAGE = "Horário informado fora do formato padrão.";
+    public static final String OUT_DATE_MESSAGE = "Este medicamento foi alterado por outra pessoa. Recarregue a página e tente novamente.";
     private final MedicationRepository repository;
+    private final MedicationHistoryService medicationHistoryService;
     private final MedicationOptions options;
     private final AuthenticatedUserProvider authenticatedUser;
     private final SystemLogService logs;
 
     public MedicationService(MedicationRepository repository, MedicationOptions options,
-            AuthenticatedUserProvider authenticatedUser, SystemLogService logs) {
+            AuthenticatedUserProvider authenticatedUser, SystemLogService logs,
+                             MedicationHistoryService medicationHistoryService) {
         this.repository = repository;
         this.options = options;
         this.authenticatedUser = authenticatedUser;
         this.logs = logs;
+        this.medicationHistoryService = medicationHistoryService;
     }
 
     @Transactional
@@ -44,6 +52,8 @@ public class MedicationService {
         medication.setStatus("UNAVAILABLE");
         medication.setCreatedAt(Instant.now());
         medication.setCreatedBy(authenticatedUser.getAuthenticatedUsername());
+        medication.setUpdatedAt(Instant.now());
+        medication.setUpdatedBy(authenticatedUser.getAuthenticatedUsername());
         apply(request, medication);
         persist(medication);
         audit(SystemLogAction.CREATE, medication);
@@ -51,9 +61,16 @@ public class MedicationService {
     }
 
     @Transactional
-    public MedicationResponse update(Long id, MedicationRequest request) {
+    public MedicationResponse update(Long id, MedicationRequest request, String updatedAt) {
         Medication medication = find(id);
+        outDateVerify(updatedAt, medication);
+        if(noChanges(request, medication))
+            return null;
+        MedicationSnapshot snapshot = MedicationSnapshot.from(medication);
         apply(request, medication);
+        medication.setUpdatedAt(Instant.now());
+        medication.setUpdatedBy(authenticatedUser.getAuthenticatedUsername());
+        medicationHistoryService.saveSnapshot(snapshot);
         persist(medication);
         audit(SystemLogAction.UPDATE, medication);
         return toResponse(medication);
@@ -150,6 +167,14 @@ public class MedicationService {
         }
     }
 
+    private boolean noChanges(MedicationRequest request, Medication medication) {
+        return  Objects.equals(medication.getMedicationName(), request.medicationName()) &&
+                Objects.equals(medication.getCategory(), request.category()) &&
+                Objects.equals(medication.getManufacturer(), request.manufacturer()) &&
+                Objects.equals(medication.getPresentationFormat(), request.presentationFormat()) &&
+                compareIngredientsContent(request, medication);
+    }
+
     private void audit(SystemLogAction action, Medication medication) {
         logs.register(action, "Medication", medication.getId(),
                 authenticatedUser.getAuthenticatedUsername(),
@@ -162,7 +187,9 @@ public class MedicationService {
                         new MedicationRequest.Ingredient(ingredient.getName(), ingredient.getDosage(),
                                 ingredient.getUnitMeasurement())).toList(),
                 medication.getCategory(), medication.getPresentationFormat(), medication.getManufacturer(),
-                medication.getQuantity(), medication.getStatus(), medication.getCreatedAt(), medication.getCreatedBy());
+                medication.getQuantity(), medication.getStatus(), medication.getCreatedAt(), medication.getCreatedBy(),
+                medication.getUpdatedAt(), medication.getUpdatedBy()
+                );
     }
 
     private static String clean(String value) { return value.replaceAll("(?U)\\s+", " ").strip(); }
@@ -175,5 +202,29 @@ public class MedicationService {
         } catch (NoSuchAlgorithmException exception) {
             throw new IllegalStateException("SHA-256 indisponível", exception);
         }
+    }
+
+    private boolean compareIngredientsContent(MedicationRequest request, Medication lastMedication) {
+        return request.activeIngredient().size() == lastMedication.getActiveIngredient().size()
+                && IntStream.range(0, request.activeIngredient().size())
+                .allMatch(i -> {
+                    var a = request.activeIngredient().get(i);
+                    var b = lastMedication.getActiveIngredient().get(i);
+                    return Objects.equals(a.name(), b.getName())
+                            && a.dosage().compareTo(b.getDosage()) == 0
+                            && Objects.equals(a.unitMeasurement(), b.getUnitMeasurement());
+                });
+    }
+
+    private void outDateVerify(String dateParam, Medication lastMedication) {
+        Instant date;
+        Instant trueDate = lastMedication.getUpdatedAt();
+        try{
+            date = Instant.parse(dateParam);
+        }catch(DateTimeParseException exception){
+            throw new IllegalArgumentException(DATE_FORMAT_MESSAGE);
+        }
+        if(date.isBefore(trueDate))
+            throw new IllegalArgumentException(OUT_DATE_MESSAGE);
     }
 }

@@ -27,6 +27,10 @@ public class Medication {
     private Instant createdAt;
     @Column(name = "created_by", nullable = false, updatable = false)
     private String createdBy;
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
+    @Column(name = "updated_by", nullable = false)
+    private String updatedBy;
     @Column(name = "duplicate_key", nullable = false, length = 64)
     private String duplicateKey;
 
@@ -55,7 +59,11 @@ public class Medication {
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
     public String getCreatedBy() { return createdBy; }
-    public void setCreatedBy(String createdBy) { this.createdBy = createdBy; }
+    public void setCreatedBy(String createdBy) { this.createdBy = createdBy;}
+    public Instant getUpdatedAt() { return updatedAt; }
+    public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt;}
+    public String getUpdatedBy() { return updatedBy; }
+    public void setUpdatedBy(String updatedBy) { this.updatedBy = updatedBy; }
     public String getDuplicateKey() { return duplicateKey; }
     public void setDuplicateKey(String duplicateKey) { this.duplicateKey = duplicateKey; }
 }

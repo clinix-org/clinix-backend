@@ -9,6 +9,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 
+import com.gestao.clinix.dto.MedicationHistoryResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataAccessResourceFailureException;
@@ -74,7 +75,7 @@ class MedicationControllerTest {
     @Test
     void writesUseCurrentRoutesAndResponseContract() throws Exception {
         when(service.create(any())).thenReturn(medication());
-        when(service.update(eq(1L), any())).thenReturn(medication());
+        when(service.update(eq(1L), any(), any())).thenReturn(medication());
         mvc.perform(post("/medications").contentType(MediaType.APPLICATION_JSON).content(PAYLOAD))
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", "/medications/1"))
@@ -88,7 +89,7 @@ class MedicationControllerTest {
     @Test
     void missingResourcesUseStandardNotFoundResponse() throws Exception {
         when(service.getById(1L)).thenThrow(new ResourceNotFoundException("Medicamento não encontrado."));
-        when(service.update(eq(1L), any())).thenThrow(new ResourceNotFoundException("Medicamento não encontrado."));
+        when(service.update(eq(1L), any(), any())).thenThrow(new ResourceNotFoundException("Medicamento não encontrado."));
         doThrow(new ResourceNotFoundException("Medicamento não encontrado.")).when(service).delete(1L);
         mvc.perform(get("/medications/1")).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"));
@@ -112,6 +113,14 @@ class MedicationControllerTest {
 
     private MedicationResponse medication() {
         return new MedicationResponse(1L, "Comercial", List.of(
+                new MedicationRequest.Ingredient("Componente", new BigDecimal("500"), "mg")),
+                "ANALGESIC", "TABLET", "Fabricante", 0, "UNAVAILABLE",
+                Instant.parse("2026-11-23T15:00:00Z"), "qa@example.invalid",
+                Instant.parse("2026-11-23T15:00:00Z"), "qa@example.invalid");
+    }
+
+    private MedicationHistoryResponse medicationHistory() {
+        return new MedicationHistoryResponse(1L, 1L, "Comercial", List.of(
                 new MedicationRequest.Ingredient("Componente", new BigDecimal("500"), "mg")),
                 "ANALGESIC", "TABLET", "Fabricante", 0, "UNAVAILABLE",
                 Instant.parse("2026-11-23T15:00:00Z"), "qa@example.invalid");
