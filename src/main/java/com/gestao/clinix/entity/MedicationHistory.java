@@ -2,13 +2,14 @@ package com.gestao.clinix.entity;
 
 import jakarta.persistence.*;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
 @Entity
-@Table(name="medications_overtime")
-public class MedicationOvertime {
+@Table(name="medications_history")
+public class MedicationHistory {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -31,16 +32,20 @@ public class MedicationOvertime {
     @Column(name = "updated_by", nullable = false, updatable = false)
     private String updatedBy;
 
+
     @ElementCollection
     @org.hibernate.annotations.BatchSize(size = 100)
-    @CollectionTable(name = "medication_overtime_active_ingredients",
-            joinColumns = @JoinColumn(name = "medication_overtime_id"))
+    @CollectionTable(name = "medication_history_active_ingredients",
+            joinColumns = @JoinColumn(name = "medication_history_id"))
     @OrderColumn(name = "ingredient_order")
-    private List<MedicationIngredient> activeIngredient = new ArrayList<>();
+    private List<MedicationIngredientHistory> activeIngredient = new ArrayList<>();
 
-    public List<MedicationIngredient> getActiveIngredient() { return activeIngredient; }
-    public void setActiveIngredient(List<MedicationIngredient> ingredients) {
+    public List<MedicationIngredientHistory> getActiveIngredient() {
+        return activeIngredient;
+    }
+    public void setActiveIngredient(List<MedicationIngredientHistory> ingredients) {
         this.activeIngredient.clear();
+
         if (ingredients != null) {
             this.activeIngredient.addAll(ingredients);
         }

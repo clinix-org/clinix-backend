@@ -8,7 +8,7 @@ import java.time.Instant;
 import java.util.List;
 
 public record MedicationSnapshot(Long id, String medicationName, String category,  String presentationFormat,
-                                 String manufacturer, int quantity, String status, Instant createdAt, String createdBy,
+                                 String manufacturer, int quantity, String status, Instant updatedAt, String updatedBy,
                                  String duplicateKey, List<MedicationIngredient> activeIngredient){
     public static MedicationSnapshot from(Medication medication){
         return new MedicationSnapshot(
@@ -19,8 +19,8 @@ public record MedicationSnapshot(Long id, String medicationName, String category
                 medication.getManufacturer(),
                 medication.getQuantity(),
                 medication.getStatus(),
-                medication.getCreatedAt(),
-                medication.getCreatedBy(),
+                medication.getUpdatedAt(),
+                medication.getUpdatedBy(),
                 medication.getDuplicateKey(),
                 medication.getActiveIngredient() == null ? List.of() : List.copyOf(medication.getActiveIngredient())
         );

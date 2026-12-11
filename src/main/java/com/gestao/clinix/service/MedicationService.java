@@ -6,10 +6,10 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.time.format.DateTimeParseException;
 import java.util.*;
 import java.util.stream.IntStream;
 
-import com.gestao.clinix.dto.MedicationOvertimeResponse;
 import com.gestao.clinix.dto.MedicationRequest;
 import com.gestao.clinix.dto.MedicationResponse;
 import com.gestao.clinix.dto.MedicationSnapshot;
@@ -27,20 +27,22 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class MedicationService {
     public static final String DUPLICATE_MESSAGE = "Medicamento já cadastrado.";
+    public static final String DATE_FORMAT_MESSAGE = "Horário informado fora do formato padrão.";
+    public static final String OUT_DATE_MESSAGE = "Este medicamento foi alterado por outra pessoa. Recarregue a página e tente novamente.";
     private final MedicationRepository repository;
-    private final MedicationOvertimeService medicationOvertimeService;
+    private final MedicationHistoryService medicationHistoryService;
     private final MedicationOptions options;
     private final AuthenticatedUserProvider authenticatedUser;
     private final SystemLogService logs;
 
     public MedicationService(MedicationRepository repository, MedicationOptions options,
             AuthenticatedUserProvider authenticatedUser, SystemLogService logs,
-                             MedicationOvertimeService medicationOvertimeService) {
+                             MedicationHistoryService medicationHistoryService) {
         this.repository = repository;
         this.options = options;
         this.authenticatedUser = authenticatedUser;
         this.logs = logs;
-        this.medicationOvertimeService = medicationOvertimeService;
+        this.medicationHistoryService = medicationHistoryService;
     }
 
     @Transactional
@@ -50,6 +52,8 @@ public class MedicationService {
         medication.setStatus("UNAVAILABLE");
         medication.setCreatedAt(Instant.now());
         medication.setCreatedBy(authenticatedUser.getAuthenticatedUsername());
+        medication.setUpdatedAt(Instant.now());
+        medication.setUpdatedBy(authenticatedUser.getAuthenticatedUsername());
         apply(request, medication);
         persist(medication);
         audit(SystemLogAction.CREATE, medication);
@@ -57,17 +61,19 @@ public class MedicationService {
     }
 
     @Transactional
-    public MedicationResponse update(Long id, MedicationRequest request) {
+    public MedicationResponse update(Long id, MedicationRequest request, String updatedAt) {
         Medication medication = find(id);
+        outDateVerify(updatedAt, medication);
         if(noChanges(request, medication))
             return null;
         MedicationSnapshot snapshot = MedicationSnapshot.from(medication);
         apply(request, medication);
-        MedicationResponse savedMedication = medicationOvertimeService.saveSnapshot(
-                snapshot, authenticatedUser.getAuthenticatedUsername(), request);
+        medication.setUpdatedAt(Instant.now());
+        medication.setUpdatedBy(authenticatedUser.getAuthenticatedUsername());
+        medicationHistoryService.saveSnapshot(snapshot);
         persist(medication);
         audit(SystemLogAction.UPDATE, medication);
-        return savedMedication;
+        return toResponse(medication);
     }
 
     @Transactional
@@ -181,7 +187,9 @@ public class MedicationService {
                         new MedicationRequest.Ingredient(ingredient.getName(), ingredient.getDosage(),
                                 ingredient.getUnitMeasurement())).toList(),
                 medication.getCategory(), medication.getPresentationFormat(), medication.getManufacturer(),
-                medication.getQuantity(), medication.getStatus(), medication.getCreatedAt(), medication.getCreatedBy());
+                medication.getQuantity(), medication.getStatus(), medication.getCreatedAt(), medication.getCreatedBy(),
+                medication.getUpdatedAt(), medication.getUpdatedBy()
+                );
     }
 
     private static String clean(String value) { return value.replaceAll("(?U)\\s+", " ").strip(); }
@@ -206,5 +214,17 @@ public class MedicationService {
                             && a.dosage().compareTo(b.getDosage()) == 0
                             && Objects.equals(a.unitMeasurement(), b.getUnitMeasurement());
                 });
+    }
+
+    private void outDateVerify(String dateParam, Medication lastMedication) {
+        Instant date;
+        Instant trueDate = lastMedication.getUpdatedAt();
+        try{
+            date = Instant.parse(dateParam);
+        }catch(DateTimeParseException exception){
+            throw new IllegalArgumentException(DATE_FORMAT_MESSAGE);
+        }
+        if(date.isBefore(trueDate))
+            throw new IllegalArgumentException(OUT_DATE_MESSAGE);
     }
 }
